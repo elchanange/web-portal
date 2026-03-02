@@ -520,7 +520,9 @@ class Api:
 
 def get_web_dir():
     if getattr(sys, 'frozen', False):
-        return os.path.join(os.path.dirname(sys.executable), "web")
+        # PyInstaller extracts --add-data files to sys._MEIPASS
+        bundle_dir = getattr(sys, '_MEIPASS', os.path.dirname(sys.executable))
+        return os.path.join(bundle_dir, "web")
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 
 
