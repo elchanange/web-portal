@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>הפורטל שלי</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- ============ LOADING OVERLAY ============ -->
+    <div id="loading-overlay" class="hidden">
+        <div class="loading-content">
+            <div class="spinner"></div>
+            <p class="loading-text">פותח את האתר...</p>
+        </div>
+    </div>
+
+    <!-- ============ HOME SCREEN ============ -->
+    <div id="home-screen" class="screen active">
+        <header>
+            <h1>🌐 האתרים שלי</h1>
+            <div class="header-buttons">
+                <button id="btn-scan" class="btn btn-secondary" onclick="scanDesktop()">
+                    🔄 סנכרון מקיצורים
+                </button>
+                <button id="btn-add" class="btn btn-primary" onclick="showScreen('add-screen')">
+                    ➕ הוסף אתר חדש
+                </button>
+            </div>
+        </header>
+
+        <div id="tiles-container" class="tiles-grid">
+            <!-- Tiles injected by JS -->
+        </div>
+
+        <div id="empty-state" class="empty-state hidden">
+            <p>אין אתרים עדיין.</p>
+            <p>לחצו על <strong>"הוסף אתר חדש"</strong> כדי להתחיל!</p>
+        </div>
+    </div>
+
+    <!-- ============ ADD SCREEN ============ -->
+    <div id="add-screen" class="screen">
+        <header>
+            <h1>הוסף אתר חדש</h1>
+        </header>
+
+        <div class="form-container">
+            <div class="form-group">
+                <label for="site-name">שם האתר:</label>
+                <input
+                    type="text"
+                    id="site-name"
+                    placeholder="לדוגמה: בנק הפועלים"
+                    autocomplete="off"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="site-url">כתובת האתר:</label>
+                <input
+                    type="text"
+                    id="site-url"
+                    placeholder="לדוגמה: www.bankhapoalim.co.il"
+                    dir="ltr"
+                    autocomplete="off"
+                >
+            </div>
+
+            <div id="add-message" class="message hidden"></div>
+
+            <div class="form-buttons">
+                <button class="btn btn-primary btn-large" onclick="addSite()">
+                    ✅ שמור
+                </button>
+                <button class="btn btn-secondary btn-large" onclick="cancelAdd()">
+                    ↩️ חזרה
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ DELETE CONFIRM DIALOG ============ -->
+    <div id="delete-dialog" class="dialog-overlay hidden">
+        <div class="dialog-box">
+            <p class="dialog-title">⚠️ מחיקת אתר</p>
+            <p class="dialog-message">
+                האם אתם בטוחים שברצונכם למחוק את<br>
+                <strong id="delete-site-name"></strong>?
+            </p>
+            <div class="dialog-buttons">
+                <button class="btn btn-cancel btn-large" onclick="closeDeleteDialog()">
+                    ❌ לא, ביטול
+                </button>
+                <button id="btn-confirm-delete" class="btn btn-danger btn-large" disabled onclick="confirmDelete()">
+                    🗑️ כן, מחק
+                </button>
+            </div>
+            <p class="dialog-hint">לחצו והחזיקו 2 שניות על "כן, מחק" כדי לאשר</p>
+        </div>
+    </div>
+
+    <!-- ============ SCAN RESULT TOAST ============ -->
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
