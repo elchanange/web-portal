@@ -29,7 +29,6 @@ function showScreen(screenId) {
         document.getElementById('site-name').value = '';
         document.getElementById('site-url').value = '';
         hideMessage();
-        // Auto-focus the name field
         setTimeout(() => document.getElementById('site-name').focus(), 100);
     }
 }
@@ -41,6 +40,7 @@ async function loadSites() {
         await waitForApi();
         allSites = await pywebview.api.get_sites();
         renderTiles();
+        loadPreviews();
     } catch (err) {
         console.error('Failed to load sites:', err);
     }
@@ -59,11 +59,12 @@ function renderTiles() {
     emptyState.classList.add('hidden');
 
     container.innerHTML = allSites.map((site, index) => `
-        <div class="tile" onclick="openSite('${escapeHtml(site.url)}')" title="${escapeHtml(site.url)}">
+        <div class="tile" onclick="openSite('${escapeHtml(site.url)}', '${escapeHtml(site.name)}')" title="${escapeHtml(site.url)}">
             <button class="tile-delete"
                     onclick="event.stopPropagation(); showDeleteDialog('${escapeHtml(site.url)}', '${escapeHtml(site.name)}')"
                     title="מחק אתר">✕</button>
-            <div class="tile-icon">
+            ${site.clicks > 0 ? `<span class="click-badge">${site.clicks}</span>` : ''}
+            <div class="tile-icon" id="tile-icon-${index}">
                 <img src="${escapeHtml(site.icon)}"
                      alt=""
                      onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>🌐</text></svg>'"
@@ -75,10 +76,39 @@ function renderTiles() {
     `).join('');
 }
 
+// ---------- Async Preview Loading ----------
+
+async function loadPreviews() {
+    for (let i = 0; i < allSites.length; i++) {
+        const site = allSites[i];
+        try {
+            const previewUrl = await pywebview.api.get_preview_image(site.url);
+            if (previewUrl) {
+                const iconEl = document.getElementById(`tile-icon-${i}`);
+                if (iconEl) {
+                    const img = iconEl.querySelector('img');
+                    const newImg = new Image();
+                    newImg.onload = () => {
+                        img.src = previewUrl;
+                        iconEl.classList.add('tile-icon-preview');
+                    };
+                    newImg.src = previewUrl;
+                }
+            }
+        } catch (err) {
+            // Silently skip - favicon is fine as fallback
+        }
+    }
+}
+
 // ---------- Open Site ----------
 
-async function openSite(url) {
+async function openSite(url, name) {
     const overlay = document.getElementById('loading-overlay');
+    const siteNameEl = overlay.querySelector('.loading-site-name');
+    if (siteNameEl && name) {
+        siteNameEl.textContent = name;
+    }
     overlay.classList.remove('hidden');
 
     try {
@@ -89,6 +119,9 @@ async function openSite(url) {
 
     setTimeout(() => {
         overlay.classList.add('hidden');
+        if (siteNameEl) siteNameEl.textContent = '';
+        // Reload to update click counts and sorting
+        loadSites();
     }, 1500);
 }
 
@@ -185,12 +218,12 @@ async function confirmDelete() {
     if (!deleteTargetUrl) return;
 
     try {
-        await pywebview.api.delete_site(deleteTargetUrl);
+        await pywebview.api.hide_site(deleteTargetUrl);
         closeDeleteDialog();
-        showToast('האתר נמחק');
+        showToast('האתר הוסתר');
         loadSites();
     } catch (err) {
-        console.error('Failed to delete:', err);
+        console.error('Failed to hide:', err);
     }
 }
 
@@ -225,6 +258,98 @@ async function scanDesktop() {
 
     btn.innerHTML = originalText;
     btn.disabled = false;
+}
+
+// ---------- Hidden / Trash ----------
+
+async function showTrash() {
+    showScreen('trash-screen');
+    await loadHiddenSites();
+}
+
+async function loadHiddenSites() {
+    try {
+        const hidden = await pywebview.api.get_hidden_sites();
+        const container = document.getElementById('trash-container');
+        const emptyTrash = document.getElementById('empty-trash');
+
+        if (hidden.length === 0) {
+            container.innerHTML = '';
+            emptyTrash.classList.remove('hidden');
+            return;
+        }
+
+        emptyTrash.classList.add('hidden');
+        container.innerHTML = hidden.map(url => `
+            <div class="trash-item">
+                <span class="trash-url" dir="ltr">${escapeHtml(url)}</span>
+                <button class="btn btn-secondary" onclick="restoreSite('${escapeHtml(url)}')">
+                    ♻️ שחזר
+                </button>
+            </div>
+        `).join('');
+    } catch (err) {
+        console.error('Failed to load hidden sites:', err);
+    }
+}
+
+async function restoreSite(url) {
+    try {
+        await pywebview.api.restore_site(url);
+        showToast('האתר שוחזר!');
+        loadHiddenSites();
+    } catch (err) {
+        showToast('שגיאה בשחזור');
+    }
+}
+
+// ---------- Auto-Update ----------
+
+async function checkForUpdate() {
+    const btn = document.getElementById('btn-update');
+    const originalText = btn.innerHTML;
+    btn.innerHTML = '⏳ בודק...';
+    btn.disabled = true;
+
+    try {
+        const result = await pywebview.api.check_for_update();
+
+        if (result.error) {
+            showToast('לא ניתן לבדוק עדכונים');
+        } else if (result.available) {
+            if (confirm(`גרסה חדשה זמינה: ${result.latest}\nגרסה נוכחית: ${result.current}\n\nלהתקין עדכון?`)) {
+                btn.innerHTML = '⬇️ מוריד...';
+                const updateResult = await pywebview.api.do_update();
+                if (updateResult.success) {
+                    showToast(updateResult.message);
+                } else {
+                    showToast(updateResult.message);
+                }
+            }
+        } else {
+            showToast('האפליקציה מעודכנת! ✓');
+        }
+    } catch (err) {
+        showToast('שגיאה בבדיקת עדכונים');
+    }
+
+    btn.innerHTML = originalText;
+    btn.disabled = false;
+}
+
+// ---------- Version Label ----------
+
+async function loadVersion() {
+    try {
+        await waitForApi();
+        const version = await pywebview.api.get_version();
+        const label = document.getElementById('version-label');
+        if (label) {
+            label.textContent = `v${version}`;
+        }
+    } catch (err) {
+        // Silent fail
+    }
 }
 
 // ---------- Messages & Toasts ----------
@@ -289,4 +414,5 @@ document.addEventListener('keydown', (e) => {
 
 document.addEventListener('DOMContentLoaded', () => {
     loadSites();
+    loadVersion();
 });
