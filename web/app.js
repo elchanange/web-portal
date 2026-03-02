@@ -60,9 +60,12 @@ function renderTiles() {
 
     container.innerHTML = allSites.map((site, index) => `
         <div class="tile" onclick="openSite('${escapeHtml(site.url)}', '${escapeHtml(site.name)}')" title="${escapeHtml(site.url)}">
+            <button class="tile-edit"
+                    onclick="event.stopPropagation(); showRenameDialog('${escapeHtml(site.url)}', '${escapeHtml(site.name)}')"
+                    title="שנה שם">✏️</button>
             <button class="tile-delete"
                     onclick="event.stopPropagation(); showDeleteDialog('${escapeHtml(site.url)}', '${escapeHtml(site.name)}')"
-                    title="מחק אתר">✕</button>
+                    title="הסתר אתר">✕</button>
             ${site.clicks > 0 ? `<span class="click-badge">${site.clicks}</span>` : ''}
             <div class="tile-icon" id="tile-icon-${index}">
                 <img src="${escapeHtml(site.icon)}"
@@ -260,6 +263,38 @@ async function scanDesktop() {
     btn.disabled = false;
 }
 
+// ---------- Rename ----------
+
+let renameTargetUrl = null;
+
+function showRenameDialog(url, currentName) {
+    renameTargetUrl = url;
+    const input = document.getElementById('rename-input');
+    input.value = currentName;
+    document.getElementById('rename-dialog').classList.remove('hidden');
+    setTimeout(() => { input.focus(); input.select(); }, 100);
+}
+
+function closeRenameDialog() {
+    document.getElementById('rename-dialog').classList.add('hidden');
+    renameTargetUrl = null;
+}
+
+async function confirmRename() {
+    if (!renameTargetUrl) return;
+    const newName = document.getElementById('rename-input').value.trim();
+    if (!newName) return;
+
+    try {
+        await pywebview.api.update_site_name(renameTargetUrl, newName);
+        closeRenameDialog();
+        showToast('השם עודכן');
+        loadSites();
+    } catch (err) {
+        console.error('Failed to rename:', err);
+    }
+}
+
 // ---------- Hidden / Trash ----------
 
 async function showTrash() {
@@ -396,6 +431,10 @@ function shortenUrl(url) {
 
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+        if (!document.getElementById('rename-dialog').classList.contains('hidden')) {
+            closeRenameDialog();
+            return;
+        }
         if (!document.getElementById('delete-dialog').classList.contains('hidden')) {
             closeDeleteDialog();
             return;

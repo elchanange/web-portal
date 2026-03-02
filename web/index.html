@@ -110,6 +110,25 @@
         </div>
     </div>
 
+    <!-- ============ RENAME DIALOG ============ -->
+    <div id="rename-dialog" class="dialog-overlay hidden">
+        <div class="dialog-box" style="border-color: var(--secondary);">
+            <p class="dialog-title">✏️ שינוי שם</p>
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <input type="text" id="rename-input" placeholder="שם חדש" autocomplete="off"
+                       onkeydown="if(event.key==='Enter') confirmRename()">
+            </div>
+            <div class="dialog-buttons">
+                <button class="btn btn-cancel btn-large" onclick="closeRenameDialog()">
+                    ❌ ביטול
+                </button>
+                <button class="btn btn-secondary btn-large" onclick="confirmRename()">
+                    ✅ שמור
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- ============ DELETE CONFIRM DIALOG ============ -->
     <div id="delete-dialog" class="dialog-overlay hidden">
         <div class="dialog-box">
